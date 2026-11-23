@@ -1,7 +1,7 @@
 """API for the apps (Kooka, Wallaby, Pelican), authenticated with each app's key (Authorization: Bearer <key>).
 
 - POST /api/service/whoami       after a sign-in with Pocket ID: who is this person, which families may they use
-                                 this app in, and what those families look like
+                                 this app in, and what those families look like (and hub_url: Wombat's address)
 - GET  /api/service/families/<id> the current picture of a family (members with access to the app, people)
 
 A snapshot: {hub_id, name, version, local_id, members: [{hub_id, name, email, role, level, apps}],
@@ -18,6 +18,7 @@ import requests
 from flask import Blueprint, abort, g, jsonify, request
 
 import apps
+import auth
 import db
 from common import body, text
 
@@ -88,7 +89,8 @@ def whoami():
         fams = [r[0] for r in conn.execute('''SELECT m.family_id FROM members m JOIN access a
                                               ON a.family_id = m.family_id AND a.user_id = m.user_id AND a.app = ?
                                               WHERE m.user_id = ? ORDER BY m.created_at''', (g.app['id'], u['id']))]
-        return jsonify(known=True, user=_user(u), families=[snapshot(conn, f) for f in fams])
+        # hub_url: Wombat's own address, for the "Family home" of the app's switcher
+        return jsonify(known=True, user=_user(u), families=[snapshot(conn, f) for f in fams], hub_url=auth.BASE_URL or None)
 
 
 @bp.get('/service/families/<int:family_id>')

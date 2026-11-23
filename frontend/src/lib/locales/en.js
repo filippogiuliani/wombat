@@ -57,6 +57,8 @@ export default {
   "sum.today": "today",
   "sum.tomorrow": "tomorrow",
   "sum.overdue_on": "due {date}",
+  "sum.n_unread": "{n} unread emails",
+  "sum.mail_not_linked": "Sign in to Quokka with Pocket ID to see your unread emails here.",
   "sum.no_answer": "{app} is not answering right now.",
   "sum.n_overdue": "{n} overdue",
   "sum.n_today": "{n} today",

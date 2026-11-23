@@ -706,7 +706,7 @@ def test_jellyfin_key_is_sent_the_current_way(monkeypatch):
     assert 'Token="abc123"' in h['Authorization'] and h['Authorization'].startswith('MediaBrowser ') and h['X-Emby-Token'] == 'abc123'
 
 
-def test_quokka_only_asks(admin, client, monkeypatch):
+def test_quokka_asks_and_tells_the_unread(admin, client, monkeypatch):
     import push
     import service
     monkeypatch.setenv('WOMBAT_APPS', 'kooka,wallaby,pelican,quokka')
@@ -726,6 +726,7 @@ def test_quokka_only_asks(admin, client, monkeypatch):
     who = ok(service_(client, 'quokka', 'POST', '/whoami', json={'issuer': 'https://id.example', 'subject': 's1',
                                                                  'email': 'fil@example.com', 'email_verified': True}))
     assert who['known'] and [f['hub_id'] for f in who['families']] == [fid]
+    assert 'hub_url' in who
     ok(service_(client, 'quokka', 'POST', f'/apps/kooka/families/{fid}/reminders?user={uid}', json={'title': 'x'}), 201)
     ok(service_(client, 'quokka', 'GET', f'/apps/kooka/families/{fid}/calendar/busy?user={uid}&start=2026-12-01'), 201)
     ok(service_(client, 'quokka', 'POST', f'/apps/pelican/families/{fid}/imports?user={uid}', json={}), 201)
@@ -735,7 +736,19 @@ def test_quokka_only_asks(admin, client, monkeypatch):
     # Without Kooka for this person: no
     ok(admin.put(f'/api/family/members/{uid}', json={'apps': ['quokka']}))
     assert service_(client, 'quokka', 'POST', f'/apps/kooka/families/{fid}/reminders?user={uid}', json={}).status_code == 403
-    # Wombat never asks Quokka for families, changes or the home summary
+    # The home summary: Quokka is asked too, at its own address (SnappyMail's ?Name/…)
+    import summary
+    asked = []
+
+    class S:
+        status_code = 200
+        def json(self): return {'linked': True, 'unread': 3, 'mailboxes': [{'address': 'fil@example.com', 'unread': 3}]}
+
+    monkeypatch.setattr(summary.requests, 'get', lambda url, **kw: asked.append((url, kw['params'], kw['headers'])) or S())
+    assert ok(admin.get('/api/home/summary'))['apps']['quokka']['unread'] == 3
+    assert asked[0][0] == f'https://mail.example/?QuokkaHubSummary/{fid}' and asked[0][1]['user'] == uid
+    assert asked[0][2]['Authorization'] == 'Bearer k-quokka-' + 'q' * 30
+    # Wombat never asks Quokka for families or changes
     import api_import
     posted, exported = [], []
     monkeypatch.setattr(push.requests, 'post', lambda url, **kw: posted.append(url) or R())

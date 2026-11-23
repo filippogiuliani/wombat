@@ -109,6 +109,14 @@
                 {#if d.person}<span class="small muted">{d.person}</span>{/if}
                 <span class="small" class:late={d.expiry_date < today}>{t(d.expiry_date < today ? 'sum.expired_on' : 'sum.expires_on', { date: shortDate(d.expiry_date) })}</span></a>
             {/each}
+          {:else if a.id === 'quokka'}
+            {#if !sm.linked}<p class="small muted">{t('sum.mail_not_linked')}</p>
+            {:else}
+              <p class="counts small"><span class:strong={sm.unread}>{t('sum.n_unread', { n: sm.unread })}</span></p>
+              {#each sm.mailboxes.filter((m) => m.unread) as m (m.address)}
+                <a class="line" href={sm.url ?? a.url}><span class="grow ell">{m.address}</span><span class="small">{m.unread}</span></a>
+              {/each}
+            {/if}
           {/if}
         </div>
       </section>
@@ -175,6 +183,7 @@
   .grow { flex: 1; min-width: 0; }
   .ell { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .late { color: var(--danger); }
+  .strong { color: var(--ink); font-weight: 600; }
   .who.mine { color: var(--primary); font-weight: 600; }
   .txt { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
   .txt b { font-size: 1.05rem; }
