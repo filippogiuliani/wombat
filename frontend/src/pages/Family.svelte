@@ -119,13 +119,17 @@
           <div class="apps">
             {#each family.apps as a (a.id)}
               {#if admin}
-                <button class="chip" class:on={!!m.access[a.id]} onclick={() => toggleApp(m, a.id)} aria-pressed={!!m.access[a.id]}
-                        title={m.access[a.id] ? t('apps.revoke', { app: a.name }) : t('apps.grant', { app: a.name })}>{a.name}</button>
-                {#if m.access[a.id] && a.id === 'pelican'}
-                  <select class="level" value={m.access[a.id]} onchange={(e) => setLevel(m, a.id, e.currentTarget.value)} aria-label={t('access.level')}>
-                    <option value="full">{t('access.full')}</option><option value="limited">{t('access.limited')}</option>
-                  </select>
-                {/if}
+                <!-- Pelican's level sits on its own button, not between two apps -->
+                <span class="pair" class:joined={m.access[a.id] && a.id === 'pelican'}>
+                  <button class="chip" class:on={!!m.access[a.id]} onclick={() => toggleApp(m, a.id)} aria-pressed={!!m.access[a.id]}
+                          title={m.access[a.id] ? t('apps.revoke', { app: a.name }) : t('apps.grant', { app: a.name })}>{a.name}</button>
+                  {#if m.access[a.id] && a.id === 'pelican'}
+                    <select class="level" value={m.access[a.id]} onchange={(e) => setLevel(m, a.id, e.currentTarget.value)}
+                            aria-label={`${a.name}: ${t('access.level')}`} title={`${a.name}: ${t('access.level')}`}>
+                      <option value="full">{t('access.full')}</option><option value="limited">{t('access.limited')}</option>
+                    </select>
+                  {/if}
+                </span>
               {:else if m.access[a.id]}<span class="chip">{a.name}</span>{/if}
             {/each}
           </div>
@@ -235,5 +239,8 @@
   .grid2 { display: grid; gap: 8px; grid-template-columns: repeat(2, minmax(0, 1fr)); }
   @media (max-width: 520px) { .grid2 { grid-template-columns: minmax(0, 1fr); } }
   label.chip { cursor: pointer; background: var(--surface); }
+  .pair { display: inline-flex; align-items: stretch; }
+  .pair.joined .chip { border-top-right-radius: 0; border-bottom-right-radius: 0; }
+  .pair.joined .level { min-height: 0; border-color: var(--primary); border-left: 0; border-top-left-radius: 0; border-bottom-left-radius: 0; }
   label.chip.on { background: var(--primary); color: var(--primary-ink); border-color: var(--primary); }
 </style>
