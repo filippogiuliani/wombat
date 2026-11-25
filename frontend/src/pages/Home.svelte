@@ -141,17 +141,26 @@
 {/if}
 <div class="groups">
 {#each groups as gr (gr.name)}
-  <section class="group" style:--n={gr.links.length}>
+  <section class="group" style:--n={gr.links.reduce((n, l) => n + (l.wide ? 2 : 1), 0)}>
     {#if gr.name}<h3>{gr.name}</h3>{/if}
     <div class="links">
       {#each gr.links as l (l.id)}
-        <a class="link" href={l.url} target="_blank" rel="noopener noreferrer">
+        <a class="link" class:wide={l.wide} href={l.url} target="_blank" rel="noopener noreferrer">
           <span class="lic" class:plain={l.icon_kind === 'image'}><LinkIcon link={l} size={l.icon_kind === 'image' ? 42 : 26} /></span>
           <span class="txt"><b>{l.name}</b>{#if l.description}<span class="small muted desc">{l.description}</span>{/if}
             {#if l.has_widget}
               {@const w = widgetData[l.id]}
               {#if w?.items}
                 <span class="wlines">{#each w.items as x}<span class="wl"><span class="muted">{lineLabel(x)}</span> <b class={x.state ?? ''}>{lineValue(x)}</b></span>{/each}</span>
+              {:else if w?.systems}
+                <span class="machines">{#each w.systems as m}
+                  <span class="machine">
+                    <span class="mhead"><span class="mdot {m.status}"></span><b>{m.name}</b>
+                      {#if m.status !== 'up'}<span class="tiny" class:mdown={m.status === 'down'}>{t('widget.sys_' + m.status)}</span>
+                      {:else}<span class="tiny muted">{#if m.temp}<span class={m.temp.state}>{m.temp.value}</span>{/if}{#if m.temp && m.uptime}{' · '}{/if}{#if m.uptime}{t('widget.sys_uptime', { time: m.uptime })}{/if}</span>{/if}</span>
+                    {#each m.bars as x}<span class="bar"><span class="muted ell">{lineLabel(x)}</span>
+                      <span class="track"><span class="fill {x.state}" style:width="{x.pct}%"></span></span><span class="pct {x.state}">{x.pct}%</span></span>{/each}
+                  </span>{/each}</span>
               {:else if w?.error && app.me.role === 'admin'}
                 <span class="tiny werr">{t('widget.err_' + w.error, w.params)}</span>
               {/if}
@@ -195,6 +204,25 @@
   .link .txt .wl b.ok { color: var(--ok, #2e7d32); }
   .link .txt .wl b.warn { color: var(--warn, #b26a00); }
   .link .txt .wl b.bad { color: var(--danger); }
+  /* Beszel: one block per machine, side by side when they fit */
+  .machines { display: grid; gap: 12px 20px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 190px), 1fr)); margin-top: 8px; }
+  .machine { display: flex; flex-direction: column; gap: 3px; min-width: 0; font-size: 0.8rem; font-variant-numeric: tabular-nums; }
+  .mhead { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 7px; }
+  .link .txt .mhead b { font-size: 0.86rem; white-space: normal; overflow-wrap: anywhere; }
+  .mdot { width: 8px; height: 8px; border-radius: 50%; background: var(--line-strong); align-self: center; flex-shrink: 0; }
+  .mdot.up { background: #2f9e44; }
+  .mdot.down { background: #e03131; }
+  .mdown { color: var(--danger); font-weight: 600; }
+  .bar { display: grid; grid-template-columns: 62px minmax(0, 1fr) 38px; gap: 8px; align-items: center; }
+  .track { height: 6px; border-radius: 3px; background: var(--line); overflow: hidden; }
+  .fill { display: block; height: 100%; border-radius: 3px; background: #2f9e44; }
+  .fill.warn { background: #e8890c; }
+  .fill.bad { background: #e03131; }
+  .pct { text-align: right; }
+  .pct.warn, .mhead .warn { color: var(--warn, #b26a00); }
+  .pct.bad, .mhead .bad { color: var(--danger); }
+  .link.wide { align-items: flex-start; }
+  @media (min-width: 700px) { .link.wide { grid-column: span 2; } }
   .werr { color: var(--danger); margin-top: 4px; }
   .txt .badge { align-self: flex-start; margin-top: 4px; }
   .note { margin-top: 16px; }

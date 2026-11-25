@@ -33,6 +33,7 @@ def _decorate(r, admin=False):
     cfg = json.loads(r.pop('widget') or '{}')
     secrets = json.loads(r.pop('widget_secret') or '{}')
     r['has_widget'] = bool(cfg.get('type'))
+    r['wide'] = cfg.get('type') in widgets.WIDE
     if admin:
         r['widget'] = cfg if cfg.get('type') else None
         r['widget_secrets'] = {k: bool(v) for k, v in secrets.items()}

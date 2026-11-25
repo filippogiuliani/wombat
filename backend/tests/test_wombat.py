@@ -758,3 +758,42 @@ def test_quokka_asks_and_tells_the_unread(admin, client, monkeypatch):
     monkeypatch.setattr(api_import, 'fetch_export', lambda app: exported.append(app['id']) or [])
     assert 'quokka' not in [a['id'] for a in ok(admin.get('/api/import/preview'))['apps']]
     assert sorted(exported) == ['kooka', 'pelican', 'wallaby']
+
+
+def test_beszel_widget(monkeypatch):
+    import requests as rq
+    import widgets
+    up = {'id': '2', 'name': 'nas', 'status': 'up', 'info': {'cpu': 12.4, 'mp': 83.2, 'dp': 91, 'efs': {'backup': 40.5}, 'u': 90000, 'dt': 61.4}}
+    down = {'id': '3', 'name': 'pve2', 'status': 'down', 'info': {'cpu': 50, 'mp': 1, 'dp': 1, 'u': 9}}
+    state = {'tokens': ['t1'], 'items': [up, down], 'signins': 0}
+
+    def sign_in(kw):
+        assert kw['json'] == {'identity': 'r@x.it', 'password': 'p'}
+        state['signins'] += 1
+        return {'token': state['tokens'][-1]}
+
+    def systems(kw):
+        return {'items': state['items'] if kw['headers']['Authorization'] == state['tokens'][-1] else []}
+    routes = {('POST', 'http://bz/api/collections/users/auth-with-password'): sign_in,
+              ('GET', 'http://bz/api/collections/systems/records'): systems}
+    _fake_http(monkeypatch, routes)
+    read = lambda **sec: widgets._safe_read((1, {'type': 'beszel', 'url': 'http://bz/'}, sec or {'email': 'r@x.it', 'password': 'p'}))
+    got = read()['systems']
+    # the one that does not answer comes first, without its old numbers
+    assert got[0] == {'name': 'pve2', 'status': 'down', 'bars': []}
+    assert got[1] == {'name': 'nas', 'status': 'up', 'uptime': '1 g 1 h', 'temp': {'value': '61 °C', 'state': 'ok'}, 'bars': [
+        {'key': 'cpu', 'pct': 12, 'state': 'ok'}, {'key': 'memory', 'pct': 83, 'state': 'warn'},
+        {'key': 'disk', 'pct': 91, 'state': 'bad'}, {'label': 'backup', 'pct': 40, 'state': 'ok'}]}
+    # one sign-in is kept, and made again when it has expired
+    read()
+    assert state['signins'] == 1
+    state['tokens'].append('t2')
+    assert len(read()['systems']) == 2 and state['signins'] == 2
+    # nothing shared with the user, and a wrong password (PocketBase answers 400)
+    state['items'] = []
+    assert read()['error'] == 'beszel_none'
+    widgets.clear()
+    routes[('POST', 'http://bz/api/collections/users/auth-with-password')] = 400
+    assert read()['error'] == 'refused'
+    routes[('POST', 'http://bz/api/collections/users/auth-with-password')] = rq.ConnectionError()
+    assert read()['error'] == 'unreachable'

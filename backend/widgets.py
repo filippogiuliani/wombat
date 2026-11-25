@@ -6,7 +6,7 @@ widget is read at most once a minute (in parallel, with a short timeout), so the
 
 A line is {key | label, value | value_key + params, state}: `key` and `value_key` are words the page translates
 (widget.<key>), `label` and `value` are shown as they are (numbers, or the text a kwIRC-style widget sends);
-state is ok | warn | bad (a colour) or absent."""
+state is ok | warn | bad (a colour) or absent. Beszel answers with machines instead of lines: {systems: […]}, see _beszel."""
 import threading
 import time
 from concurrent.futures import ThreadPoolExecutor
@@ -22,13 +22,14 @@ KEEP = 60
 MAX_LINES = 4
 _cache = {}       # link id → (read at, config stamp, result)
 _samples = {}     # link id → (time, bytes in, bytes out): OPNsense traffic is a difference between two readings
+_tokens = {}      # link id → (address, email, password, token): Beszel allows few sign-ins a minute, so one sign-in is kept
 _lock = threading.Lock()
 _pool = ThreadPoolExecutor(max_workers=8, thread_name_prefix='widgets')
 
 
 class WidgetError(Exception):
     """Shown under the link: what to fix. A code the page translates (widget.err_<code>), with its details."""
-    def __init__(self, code, **params):
+    def __init__(self, code, /, **params):      # code is also a detail of some errors (HTTP status)
         super().__init__(code)
         self.code, self.params = code, params
 
@@ -47,7 +48,10 @@ TYPES = {
     'openwrt':    {'secrets': ['username', 'password'], 'fields': []},
     'homeassistant': {'secrets': ['token'], 'fields': ['entities']},
     'ha_observer': {'secrets': [], 'fields': []},
+    'beszel': {'secrets': ['email', 'password'], 'fields': []},
 }
+WIDE = {'beszel'}     # widgets whose card takes two places on the home page
+MAX_SYSTEMS = 8
 FORMATS = ('number', 'percent', 'ratio', 'bytes', 'ago', 'bool', 'duration')
 
 
@@ -408,8 +412,78 @@ def _ha_observer(cfg, sec):
     return lines
 
 
+def _beszel_token(link_id, cfg, sec, fresh=False):
+    who = (_base(cfg), sec.get('email', ''), sec.get('password', ''))
+    kept = _tokens.get(link_id)
+    if kept and kept[:3] == who and not fresh:
+        return kept[3], False
+    _tokens.pop(link_id, None)
+    try:
+        data = _req('POST', f'{_base(cfg)}/api/collections/users/auth-with-password', cfg,
+                    json={'identity': who[1], 'password': who[2]})
+    except WidgetError as e:
+        if e.code == 'http' and e.params.get('code') == 400:     # PocketBase says 400 for a wrong email or password
+            raise WidgetError('refused')
+        raise
+    token = data.get('token') if isinstance(data, dict) else None
+    if not token:
+        raise WidgetError('not_data')
+    _tokens[link_id] = (*who, token)
+    return token, True
+
+
+def _level(pct, warn=80, bad=90):
+    return 'bad' if pct >= bad else 'warn' if pct >= warn else 'ok'
+
+
+def _beszel(cfg, sec, link_id):
+    """The machines a Beszel user sees, as it keeps them in `systems` (updated every minute by the agents):
+    [{name, status: up|down|paused|pending, uptime, temp, bars: [{key | label, pct, state}]}], down ones first."""
+    def ask(token):
+        data = _req('GET', f'{_base(cfg)}/api/collections/systems/records', cfg, headers={'Authorization': token},
+                    params={'perPage': 50, 'sort': 'name', 'fields': 'id,name,status,info'})
+        if not isinstance(data, dict) or not isinstance(data.get('items'), list):
+            raise WidgetError('not_data')
+        return data['items']
+
+    token, new = _beszel_token(link_id, cfg, sec)
+    try:
+        found = ask(token)
+    except WidgetError as e:
+        if new or e.code != 'refused':
+            raise
+        found = []
+    if not found and not new:      # an expired sign-in: refused, or (older versions) an empty list
+        found = ask(_beszel_token(link_id, cfg, sec, fresh=True)[0])
+    if not found:
+        raise WidgetError('beszel_none')
+    out = []
+    for s in found:
+        info = s.get('info') or {}
+        status = s.get('status') if s.get('status') in ('up', 'down', 'paused') else 'pending'
+        one = {'name': str(s.get('name') or '?')[:40], 'status': status, 'bars': []}
+        if status == 'up':      # the last numbers of a machine that does not answer would look current
+            def bar(pct, **name):
+                pct = max(0.0, min(100.0, float(pct or 0)))
+                one['bars'].append({**name, 'pct': round(pct), 'state': _level(pct)})
+            bar(info.get('cpu'), key='cpu')
+            bar(info.get('mp'), key='memory')
+            bar(info.get('dp'), key='disk')
+            for name, pct in sorted((info.get('efs') or {}).items())[:4]:      # the other disks
+                bar(pct, label=str(name)[:20])
+            if info.get('u'):
+                one['uptime'] = _duration(info['u'])
+            if info.get('dt'):
+                one['temp'] = {'value': f"{info['dt']:.0f} °C", 'state': _level(info['dt'], 75, 85)}
+        out.append(one)
+    out.sort(key=lambda s: s['status'] != 'down')
+    return {'systems': out[:MAX_SYSTEMS]}
+
+
 def _read(link_id, cfg, sec):
     kind = cfg.get('type')
+    if kind == 'beszel':
+        return _beszel(cfg, sec, link_id)
     if kind in ('kwirc', 'generic'):
         lines = _generic(cfg, sec)
     elif kind == 'opnsense':
@@ -454,3 +528,4 @@ def clear():
     with _lock:
         _cache.clear()
         _samples.clear()
+        _tokens.clear()
