@@ -11,7 +11,7 @@ DATA_DIR = os.environ.get('WOMBAT_DATA', os.path.join(os.path.dirname(os.path.ab
 DB_PATH = os.path.join(DATA_DIR, 'wombat.db')
 legacy.move_file(os.path.join(DATA_DIR, 'wehub.db'), DB_PATH)   # it was weHub until 2026-11
 
-SCHEMA_VERSION = 4
+SCHEMA_VERSION = 5
 ROLES = ['admin', 'member']
 PERSON_KINDS = ['adult', 'child']
 # full = everything the app offers; limited = only what is about some people (used by apps that support it)
@@ -182,6 +182,8 @@ def init_db():
     try:
         legacy.rename_schema(conn)
         conn.executescript(SCHEMA)
+        import checks
+        checks.init(conn)          # backups pinged by borgmatic & co. (checks.py)
         _migrate(conn)
         # the apps were doTrack, paTrack and eaTrack until 2026-11: who may use which app, and the rest, by the new ids
         for old, new in legacy.IDS.items():

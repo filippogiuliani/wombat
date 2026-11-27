@@ -6,6 +6,7 @@
   import Icon from '../components/Icon.svelte';
   import AppIcon from '../components/AppIcon.svelte';
   import LinkIcon from '../components/LinkIcon.svelte';
+  import { COLOR, duration, when as ago } from '../lib/backups.js';
   const apps = $derived(app.me.apps ?? []);
   const links = $derived(app.me.shortcuts ?? []);
   // Is each service up? Asked to Wombat (it opens the addresses), again every minute while the page is open
@@ -22,6 +23,14 @@
   $effect(() => {
     if (!links.some((l) => l.has_widget)) return;
     const load = () => { if (!document.hidden) get('/shortcuts/widgets').then((r) => (widgetData = r)).catch(() => {}); };
+    load();
+    const timer = setInterval(load, 60000);
+    return () => clearInterval(timer);
+  });
+  // Backups (checks pinged by borgmatic): their state, again every minute
+  let backups = $state([]);
+  $effect(() => {
+    const load = () => { if (!document.hidden) get('/checks').then((r) => (backups = r)).catch(() => {}); };
     load();
     const timer = setInterval(load, 60000);
     return () => clearInterval(timer);
@@ -65,7 +74,10 @@
   <p class="muted">{app.me.family?.name}</p>
 </header>
 
-{#if apps.length}
+{#if !apps.length}
+  <p class="empty">{t('home.no_apps')}</p>
+{/if}
+{#if apps.length || backups.length}
   <div class="grid">
     {#each apps as a (a.id)}
       {@const sm = summary?.apps?.[a.id]}
@@ -121,10 +133,26 @@
         </div>
       </section>
     {/each}
+    {#if backups.length}
+      <section class="app-card">
+        <a class="tile" href="#/backups">
+          <span class="bk"><Icon name="archive" size={24} /></span>
+          <span class="txt"><b>{t('nav.backups')}</b><span class="small muted">{t('backup.card_note')}</span></span>
+          <Icon name="right" size={18} />
+        </a>
+        <div class="sum">
+          {#each backups as c (c.id)}
+            <a class="line bline" href="#/backups/{c.id}">
+              <span class="bdot {COLOR[c.state]}" title={t('backup.s_' + c.state)}></span>
+              <span class="grow"><span class="ell bname">{c.name}</span>
+                <span class="small muted">{c.state === 'ok' || !c.last_success ? '' : t('backup.s_' + c.state) + ' · '}{t('backup.last_ok_short', { when: ago(c.last_success?.at) })}{#if c.last_success?.duration != null}{' · '}{duration(c.last_success.duration)}{/if}</span></span>
+            </a>
+          {/each}
+        </div>
+      </section>
+    {/if}
   </div>
-  <p class="tiny muted note">{t('home.note')}</p>
-{:else}
-  <p class="empty">{t('home.no_apps')}</p>
+  {#if apps.length}<p class="tiny muted note">{t('home.note')}</p>{/if}
 {/if}
 
 {#if links.length || app.me.role === 'admin'}
@@ -192,6 +220,15 @@
   .grow { flex: 1; min-width: 0; }
   .ell { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .late { color: var(--danger); }
+  .empty + .grid { margin-top: 14px; }
+  .bk { width: 44px; height: 44px; border-radius: 12px; background: var(--primary-soft); color: var(--primary); display: grid; place-items: center; flex-shrink: 0; }
+  .bline { align-items: center; }
+  .bline .grow { display: flex; flex-direction: column; }
+  .bname { font-weight: 600; }
+  .bdot { width: 10px; height: 10px; border-radius: 50%; flex-shrink: 0; background: var(--line-strong); }
+  .bdot.ok { background: #2f9e44; }
+  .bdot.warn { background: #f2a50c; }
+  .bdot.bad { background: #e03131; box-shadow: 0 0 0 3px color-mix(in srgb, #e03131 22%, transparent); }
   .strong { color: var(--ink); font-weight: 600; }
   .who.mine { color: var(--primary); font-weight: 600; }
   .txt { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }

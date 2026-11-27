@@ -15,6 +15,7 @@ import service
 from api_family import bp as family_bp
 from api_import import bp as import_bp
 from api_shortcuts import bp as shortcuts_bp
+from checks import bp as checks_bp, ping_bp
 from service import bp as service_bp
 from summary import bp as summary_bp
 
@@ -50,8 +51,9 @@ def create_app():
         app.wsgi_app = ProxyFix(app.wsgi_app, x_for=1, x_proto=1, x_host=1)
 
     oidc.configure(app)
-    for bp in (auth.bp, oidc.bp, family_bp, import_bp, service_bp, shortcuts_bp, summary_bp):
+    for bp in (auth.bp, oidc.bp, family_bp, import_bp, service_bp, shortcuts_bp, summary_bp, checks_bp):
         app.register_blueprint(bp, url_prefix='/api')
+    app.register_blueprint(ping_bp)     # /ping/<uuid>…: Healthchecks-style pings from the backup jobs, no sign-in
 
     @app.before_request
     def size_limit():
@@ -116,6 +118,8 @@ if __name__ == '__main__':
     import apps
     app = create_app()
     backup.start_scheduler()
+    import checks
+    checks.start_monitor()
     port = int(os.environ.get('PORT', '3004'))
     for a in apps.ids():
         cfg = apps.get(a)

@@ -12,6 +12,7 @@
   import Family from './pages/Family.svelte';
   import Import from './pages/Import.svelte';
   import Links from './pages/Links.svelte';
+  import Backups from './pages/Backups.svelte';
 
   const PUBLIC = ['login', 'signup', 'privacy'];
   let status = $state('loading');
@@ -30,7 +31,7 @@
 
   const authenticated = $derived(!!app.me?.authenticated);
   const admin = $derived(app.me?.role === 'admin');
-  const nav = $derived(['home', 'family', ...(admin ? ['links', 'import'] : [])]);
+  const nav = $derived(['home', 'family', 'backups', ...(admin ? ['links', 'import'] : [])]);
   const page = $derived.by(() => {
     if (!authenticated) return PUBLIC.includes(route.name) ? route.name : 'login';
     if (route.name === 'privacy') return 'privacy';
@@ -53,7 +54,7 @@
     await loadMe().catch(() => {});
     location.hash = '#/login';
   }
-  const ICONS = { home: 'apps', family: 'family', links: 'link', import: 'imports' };
+  const ICONS = { home: 'apps', family: 'family', backups: 'archive', links: 'link', import: 'imports' };
 </script>
 
 {#if status === 'loading'}
@@ -80,10 +81,11 @@
       </button>
     </nav>
     <main class="main">
-      {#key page + ':' + app.me.family?.id}
+      {#key page + ':' + route.param + ':' + app.me.family?.id}
         {#if page === 'family'}<Family onlogout={logout} />
         {:else if page === 'import'}<Import />
         {:else if page === 'links'}<Links />
+        {:else if page === 'backups'}<Backups id={route.param} />
         {:else}<Home />{/if}
       {/key}
     </main>

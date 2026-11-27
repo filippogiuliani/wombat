@@ -82,6 +82,11 @@ IT = {
     'Sign-in with a password is disabled: use one of the providers': "L'accesso con password è disattivato: usa uno dei provider",
     'Sign-up with a password is disabled: use one of the providers': 'La registrazione con password è disattivata: usa uno dei provider',
     'date': 'data', 'birth_date': 'data di nascita',
+    # Backups
+    'Backup not found': 'Backup non trovato',
+    'Too many backups': 'Troppi backup',
+    'never': 'mai',
+    'The end of its log:': 'La fine del suo log:',
 }
 
 IT_PATTERNS = [
@@ -127,6 +132,28 @@ EMAILS = {
                "If you didn't request a password change, ignore this message."),
     },
 }
+
+
+_CHECK_END = {
+    'it': '\n\nUltimo backup riuscito: {when}\nDettagli: {link}{log}',
+    'en': '\n\nLast successful backup: {when}\nDetails: {link}{log}',
+}
+EMAILS.update({
+    'check_failed': {
+        'it': ('Backup fallito: {name} – Wombat', 'Il backup «{name}» è fallito.' + _CHECK_END['it']),
+        'en': ('Backup failed: {name} – Wombat', 'The backup "{name}" failed.' + _CHECK_END['en']),
+    },
+    'check_late': {
+        'it': ('Backup in ritardo: {name} – Wombat',
+               'Il backup «{name}» non è arrivato in tempo: forse il job non è partito o si è bloccato.' + _CHECK_END['it']),
+        'en': ('Backup late: {name} – Wombat',
+               'The backup "{name}" did not come in time: maybe the job did not start or got stuck.' + _CHECK_END['en']),
+    },
+    'check_ok': {
+        'it': ('Backup di nuovo a posto: {name} – Wombat', 'Il backup «{name}» è di nuovo riuscito.' + _CHECK_END['it']),
+        'en': ('Backup back to normal: {name} – Wombat', 'The backup "{name}" succeeded again.' + _CHECK_END['en']),
+    },
+})
 
 
 def email(kind, lang, **values):

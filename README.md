@@ -16,6 +16,13 @@ Wombat is where the family is defined, once, for **Kooka**, **Wallaby** and **Pe
   `mdi-logout`, `si-gitea` or an image address); Wombat downloads each one once and serves it itself. A Homepage
   `services.yaml` can be pasted in **Links → Import from Homepage** (`container`, `server`, `widget` are ignored).
   Hiding a link is not access control: those services keep their own sign-in.
+- **Backups**: checks that backup jobs ping with the [Healthchecks.io](https://healthchecks.io) protocol
+  (`/ping/<uuid>/start`, `/ping/<uuid>`, `/ping/<uuid>/fail`, `/log`, `/<exit status>`; GET or POST, no sign-in:
+  the UUID is the secret), so borgmatic's `healthchecks` hook works as it is (`ping_url: https://wombat…/ping/<uuid>`,
+  `send_logs: true` for its log). Each check has a period (default 24 h) and a grace (2 h); its state is OK, running,
+  failed or late, on a home-page card and a page with the pings of the last 90 days and the last run's log. The
+  family's admins get an email when one fails or is late, and when it is back to OK (once per problem, with the
+  SMTP already configured). The `/ping/` path must be reachable from the machines running the jobs.
 - **Import**: brings in, once, the members, people and children the apps already have. Nothing is deleted in the
   apps: each one recognises its own family and people and keeps all its data (meals, to-dos, documents).
 - **Merging families made separately**: if someone (e.g. the partner) had signed up on their own in an app, the import
