@@ -2,6 +2,7 @@
   // The entrance: the apps this person may use, one tap away (signed in to each with the same Pocket ID).
   import { app } from '../lib/store.svelte.js';
   import { get } from '../lib/api.js';
+  import { poll } from '../lib/poll.js';
   import { language, t } from '../lib/i18n.svelte.js';
   import Icon from '../components/Icon.svelte';
   import AppIcon from '../components/AppIcon.svelte';
@@ -13,27 +14,18 @@
   let status = $state({});
   $effect(() => {
     if (!links.some((l) => l.monitor)) return;
-    const load = () => { if (!document.hidden) get('/shortcuts/status').then((r) => (status = r)).catch(() => {}); };
-    load();
-    const timer = setInterval(load, 60000);
-    return () => clearInterval(timer);
+    return poll(() => get('/shortcuts/status').then((r) => (status = r)), 60000);
   });
   // Widgets: a few numbers from each service (read by Wombat, at most once a minute)
   let widgetData = $state({});
   $effect(() => {
     if (!links.some((l) => l.has_widget)) return;
-    const load = () => { if (!document.hidden) get('/shortcuts/widgets').then((r) => (widgetData = r)).catch(() => {}); };
-    load();
-    const timer = setInterval(load, 60000);
-    return () => clearInterval(timer);
+    return poll(() => get('/shortcuts/widgets').then((r) => (widgetData = r)), 60000);
   });
   // Backups (checks pinged by borgmatic): their state, again every minute
   let backups = $state([]);
   $effect(() => {
-    const load = () => { if (!document.hidden) get('/checks').then((r) => (backups = r)).catch(() => {}); };
-    load();
-    const timer = setInterval(load, 60000);
-    return () => clearInterval(timer);
+    return poll(() => get('/checks').then((r) => (backups = r)), 60000);
   });
   const lineLabel = (x) => x.label ?? t('widget.' + x.key);
   const lineValue = (x) => x.value_key ? t('widget.' + x.value_key, x.params) : x.value;
@@ -41,10 +33,7 @@
   let summary = $state(null); // { apps: { id: data | null } }
   $effect(() => {
     app.me.family?.id;
-    const load = () => { if (!document.hidden) get('/home/summary').then((r) => (summary = r)).catch(() => {}); };
-    load();
-    const timer = setInterval(load, 120000);
-    return () => clearInterval(timer);
+    return poll(() => get('/home/summary').then((r) => (summary = r)), 120000);
   });
   const today = new Date().toISOString().slice(0, 10);
   const tomorrow = new Date(Date.now() + 86400000).toISOString().slice(0, 10);
