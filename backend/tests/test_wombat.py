@@ -503,6 +503,9 @@ def test_only_documents_between_apps_may_be_big(admin, client, monkeypatch):
     # Listed calls of phase 3, and nothing else between those apps
     assert service_(client, 'pelican', 'PUT', f'/apps/kooka/families/{fid}/deadlines/pelican-3?user={uid}', json={}).status_code == 201
     assert service_(client, 'pelican', 'PUT', f'/apps/kooka/families/{fid}/deadlines/other-3?user={uid}', json={}).status_code == 403
+    assert service_(client, 'pelican', 'PUT', f'/apps/kooka/families/{fid}/deadlines/pelican-card-3?user={uid}', json={}).status_code == 201
+    assert service_(client, 'pelican', 'DELETE', f'/apps/kooka/families/{fid}/deadlines/pelican-card-3?user={uid}').status_code == 201
+    assert service_(client, 'pelican', 'PUT', f'/apps/kooka/families/{fid}/deadlines/pelican-card-x?user={uid}', json={}).status_code == 403
     assert service_(client, 'wallaby', 'GET', f'/apps/pelican/families/{fid}/plans?user={uid}&child=4').status_code == 201
     assert service_(client, 'wallaby', 'GET', f'/apps/pelican/families/{fid}/documents?user={uid}').status_code == 403
 

@@ -113,8 +113,8 @@ def family(family_id):
 ALLOWED = {
     ('wallaby', 'kooka'): [('GET', r'/lists', False),                      # weekly menu → shopping list
                              ('POST', r'/lists/\d+/items', False)],
-    ('pelican', 'kooka'): [('PUT', r'/deadlines/pelican-\d+', False),       # a document's expiry → a deadline
-                             ('DELETE', r'/deadlines/pelican-\d+', False)],
+    ('pelican', 'kooka'): [('PUT', r'/deadlines/pelican-(?:card-)?\d+', False),     # a document's or gift card's expiry → a deadline
+                             ('DELETE', r'/deadlines/pelican-(?:card-)?\d+', False)],
     ('kooka', 'pelican'): [('POST', r'/documents', True)],                 # a deadline's document → the archive
     ('wallaby', 'pelican'): [('GET', r'/plans', True)],                      # the paediatrician's plans of a child
     ('quokka', 'kooka'): [('POST', r'/reminders', True),                     # an email's deadline
